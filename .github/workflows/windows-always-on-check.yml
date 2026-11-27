@@ -56,3 +56,33 @@ jobs:
           path: .local/windows-always-on/
           include-hidden-files: true
           if-no-files-found: ignore
+
+  baseline:
+    name: Desktop settings suite on main, on Windows
+    runs-on: blacksmith-4vcpu-windows-2025
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install tooling and dependencies
+        uses: ./.github/actions/setup-node
+        with:
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            desktop/pnpm-lock.yaml
+      - name: Install Electron and desktop tooling
+        run: pnpm --dir desktop install --frozen-lockfile
+      - name: Download the Electron binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node desktop/scripts/prepare-windows-electron.mjs
+      - name: Unpack the Electron binary
+        run: node desktop/node_modules/electron/install.js
+      - name: Run the whole desktop settings suite on Windows
+        continue-on-error: true
+        run: node --test --test-timeout=120000 desktop/test/settings.test.mjs

@@ -216,10 +216,14 @@ try {
   const enginePage = await until(async () => (await pages())?.find((page) => page.url.startsWith('http://127.0.0.1')), 60_000);
   const origin = new URL(enginePage.url).origin;
   const port = Number(new URL(enginePage.url).port);
+  await until(
+    () => evaluate(origin, `document.readyState === 'complete' && location.origin === ${JSON.stringify(origin)}`).catch(() => false),
+    60_000,
+  );
   const api = (path, method = 'GET', body) =>
     evaluate(
       origin,
-      `fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }${body ? `, body: ${JSON.stringify(JSON.stringify(body))}` : ''} }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 300) }))`,
+      `fetch(${JSON.stringify(origin + path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }${body ? `, body: ${JSON.stringify(JSON.stringify(body))}` : ''} }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 300) }))`,
     );
   record('Fake model connects', (await api('/api/models/endpoints', 'POST', { url: 'http://127.0.0.1:55462/v1' })).status === 200);
   const account = await api('/api/account', 'PATCH', { onboardingCompleted: true });
