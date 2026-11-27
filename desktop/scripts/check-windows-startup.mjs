@@ -169,6 +169,32 @@ try {
     'The background service took too long on a prepared computer.',
   );
   await quit();
+  const env = { ...process.env, WSL_UTF8: '1' };
+  const distribution = /nod-[a-f0-9]{12}/.exec(await run(wsl, ['--list', '--quiet'], { env }))[0];
+  const guest = (script) =>
+    run(wsl, ['--distribution', distribution, '--user', 'root', '--exec', 'sh', '-c', script], {
+      env,
+    });
+  const images =
+    "find /var/lib/docker /var/lib/containerd \\( -path '*/usr/bin/dash' -o -path '*/usr/bin/sleep' \\) -type f 2>/dev/null";
+  const damaged = await guest(`for f in $(${images}); do : > "$f"; echo "$f"; done`);
+  console.log(`Damaged image files:\n${damaged}`);
+  assert.ok(damaged.trim(), 'No image files were found to damage.');
+  await run(wsl, ['--terminate', distribution], { env });
+  const repaired = await launch('start after damaged image files', { limit: 900_000 });
+  console.log(JSON.stringify(repaired));
+  const sizes = await guest(`for f in $(${images}); do wc -c < "$f"; done`);
+  console.log(`Image file sizes after the repair:\n${sizes}`);
+  assert.ok(
+    sizes
+      .trim()
+      .split(/\s+/)
+      .every((size) => Number(size) > 0),
+  );
+  await quit();
+  const again = await launch('start after the repair', { limit: 300_000 });
+  console.log(JSON.stringify(again));
+  await quit();
 } finally {
   await copyFile(log, join(output, 'windows-startup.log')).catch(() => {});
   await writeFile(join(output, 'windows-startup.json'), JSON.stringify(receipt, null, 2));
